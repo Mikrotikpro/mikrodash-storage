@@ -1,6 +1,6 @@
 """Interrupted-upload and load check against a running instance.
 
-No password is used: the server must map this machine's IP to a throwaway account (ipu).
+Set MDS_LOGIN=user:password (or let the server map this IP to an account with ipu).
 Usage: python remote_test.py https://host /load/ SIZE_MB
 """
 import base64, hashlib, http.client, json, os, sys, time
@@ -15,7 +15,8 @@ def req(method, url, body=None, headers=None):
     for attempt in (1, 2):
         try:
             conn = conn or http.client.HTTPSConnection(base.netloc, timeout=120)
-            conn.request(method, url, body=body, headers=headers or {})
+            login = os.environ.get("MDS_LOGIN")
+            conn.request(method, url, body=body, headers={**(headers or {}), **({"PW": login} if login else {})})
             r = conn.getresponse()
             return r.status, r.read()
         except (ConnectionError, http.client.HTTPException, TimeoutError, OSError):
