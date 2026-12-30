@@ -1,4 +1,4 @@
-# MikroDash Storage installer for RouterOS 7 (7.21 or newer).
+# MikroDash Storage installer for RouterOS 7 (7.23 or newer).
 #   :global mdsDomain "cloud.example.com"     (required, must point to this router)
 #   /import file-name=install.rsc
 # Optional: mdsDisk (disk mount point), mdsWan (WAN interface),
@@ -22,11 +22,11 @@
 :local i 0
 :while ([:pick $rest $i ($i + 1)]~"[0-9]") do={ :set i ($i + 1) }
 :local minor [:tonum [:pick $rest 0 $i]]
-:if ($major < 7 || ($major = 7 && $minor < 21)) do={ :error "RouterOS 7.21 or newer is needed (this is $ver)" }
+:if ($major < 7 || ($major = 7 && $minor < 23)) do={ :error "RouterOS 7.23 or newer is needed (this is $ver)" }
 
 :if ([:len [/system package find where name="container" disabled=no]] = 0) do={ :error "install the container package first" }
 :if ([/system device-mode get container] != true) do={ :error "enable it first:  /system device-mode update container=yes  (then confirm with the router button)" }
-:if ([:len [/container find where comment="mdstorage"]] > 0) do={ :error "already installed; run uninstall.rsc first" }
+:if (([:len [/container find where comment="mdstorage"]] + [:len [/interface find where comment="mdstorage"]] + [:len [/container mounts find where comment="mdstorage"]] + [:len [/container envs find where list="mdstorage"]]) > 0) do={ :error "already installed, or a failed install left parts behind; run uninstall.rsc first" }
 
 :if ([:len $mdsDisk] = 0) do={
   :foreach d in=[/disk find where fs="ext4" mounted=yes] do={
@@ -52,7 +52,7 @@
 :local domainIp ""
 :do { :set domainIp [:resolve $mdsDomain] } on-error={ :error "cannot resolve $mdsDomain" }
 :if ($domainIp in 10.0.0.0/8 || $domainIp in 172.16.0.0/12 || $domainIp in 192.168.0.0/16 || $domainIp in 100.64.0.0/10) do={ :error "$mdsDomain points to a private address; a public IP is required" }
-:if ($domainIp != $wanIp) do={ :put "WARNING: $mdsDomain is $domainIp but $mdsWan has $wanIp. It works only if $domainIp is forwarded to this router." }
+:if ([:len [/ip address find where address~("^" . [:tostr $domainIp] . "/")]] = 0) do={ :error "$mdsDomain is $domainIp, which is not an address of this router (WAN has $wanIp); point the domain to this router's public IP" }
 
 :if ([:len [/ip address find where address~"^172\\.31\\.250\\."]] > 0) do={ :error "subnet 172.31.250.0/24 is already used" }
 :foreach n in=[/ip firewall nat find where chain=dstnat !disabled dynamic=no] do={
@@ -108,17 +108,29 @@ $add t=nat c=srcnat b=$a p="action=accept dst-address=172.31.250.0/24"
 :if ([:len $mdsFile] > 0) do={ :set src "file=$mdsFile" }
 [[:parse "/container add $src interface=veth-mdstorage root-dir=$mdsDisk/mdstorage/root mountlists=mdstorage envlists=mdstorage dns=$dnsIp name=mdstorage comment=mdstorage logging=yes start-on-boot=yes restart-policy=always restart-max-count=5 restart-interval=10m memory-high=450M"]]
 
-:put "downloading and unpacking the image (can take several minutes)..."
-:local n 0
-:while ([/container get [find where name=mdstorage] stopped] != true && $n < 120) do={ :delay 5s; :set n ($n + 1) }
-:if ([/container get [find where name=mdstorage] stopped] != true) do={ :error "image is not ready after 10 minutes; check /container print and /log print, then /container start mdstorage" }
-/container start [find where name=mdstorage]
-
 # the domain in an address list keeps working when the public IP changes
 /ip firewall address-list add list=mdstorage address=$mdsDomain comment=mdstorage
 :set a [$first t=nat c=dstnat]
 $add t=nat c=dstnat b=$a p="action=dst-nat protocol=tcp dst-port=80,443 dst-address-list=mdstorage to-addresses=172.31.250.2"
 
+:put "downloading and unpacking the image (on a slow line this can take long)..."
+:local n 0
+:while ([/container get [find where name=mdstorage] stopped] != true && $n < 720) do={
+  :local info [/container get [find where name=mdstorage]]
+  :if (($info->"download/extract failed") = true) do={ :error "the image could not be downloaded or unpacked; see /log print, then run uninstall.rsc and try again" }
+  :delay 5s
+  :set n ($n + 1)
+}
+:if ([/container get [find where name=mdstorage] stopped] != true) do={ :error "image is not ready after 60 minutes; when /container print shows it stopped, run:  /container start mdstorage" }
+/container start [find where name=mdstorage]
+
 :put ""
 :put "done. open https://$mdsDomain in about 3 minutes."
 :put "passwords of the first start: file $mdsDisk/mdstorage/cfg/first-passwords.txt"
+
+# leftover globals would silently change the next install
+:set mdsDomain
+:set mdsDisk
+:set mdsWan
+:set mdsImage
+:set mdsFile
