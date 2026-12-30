@@ -30,7 +30,7 @@ start=$(date +%s); docker stop -t 30 $name >/dev/null; secs=$(( $(date +%s) - st
 [ "$(docker inspect -f '{{.State.ExitCode}}' $name)" = 0 ] && [ $secs -lt 10 ] && pass "clean stop in ${secs}s" || fail "stop: ${secs}s"
 
 docker start $name >/dev/null; sleep 20
-sudo cmp -s <(sudo sed -n 's/^admin.*: //p' "$tmp/cfg/first-passwords.txt") <(echo "$admin") && pass "config kept after restart" || fail "config rewritten"
+[ "$(sudo sed -n 's/^admin.*: //p' "$tmp/cfg/first-passwords.txt")" = "$admin" ] && pass "config kept after restart" || fail "config rewritten"
 docker exec $name pkill -f copyparty.conf; sleep 25
 [ "$(docker inspect -f '{{.State.Running}}' $name)" = false ] && pass "container stops when a service dies" || fail "still running"
 echo "ALL PASS"
