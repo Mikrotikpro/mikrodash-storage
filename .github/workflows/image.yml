@@ -1,0 +1,40 @@
+name: image
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+env:
+  IMAGE: ghcr.io/mikrotikpro/mikrodash-storage
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: build for the test
+        run: docker buildx build --load -t mds:test image
+      - name: upstream start scripts
+        run: docker run --rm --entrypoint sh mds:test -c 'cat /z/cpp.sh /z/initcfg'
+      - name: smoke test
+        run: bash tests/smoke.sh mds:test
+      - name: arm64 tar for the router
+        run: docker buildx build --platform linux/arm64 --provenance=false --output type=docker,dest=mikrodash-storage-arm64.tar -t $IMAGE:${{ github.ref_name }} image
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-arm64
+          path: mikrodash-storage-arm64.tar
+          retention-days: 5
+      - uses: docker/login-action@v3
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: push all platforms
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 \
+            --provenance=false --sbom=false --push -t $IMAGE:${GITHUB_REF_NAME#v} image

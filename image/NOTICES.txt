@@ -1,0 +1,12 @@
+This image bundles third-party software, unmodified, under its own licenses:
+
+copyparty 1.20.29  - MIT          - https://github.com/9001/copyparty
+Caddy 2.11.9       - Apache-2.0   - https://github.com/caddyserver/caddy
+FFmpeg             - GPL/LGPL     - https://ffmpeg.org
+                     build recipe and sources: https://github.com/9001/copyparty/tree/v1.20.29/scripts/docker
+Alpine Linux packages keep their own licenses: https://pkgs.alpinelinux.org
+
+License texts:
+  https://github.com/9001/copyparty/blob/v1.20.29/LICENSE
+  https://github.com/caddyserver/caddy/blob/v2.11.9/LICENSE
+  https://www.gnu.org/licenses/gpl-3.0.txt

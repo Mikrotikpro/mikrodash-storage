@@ -1,0 +1,9 @@
+{
+	admin off
+	skip_install_trust
+	{$MDS_ACME_OPTION}
+}
+
+{$DOMAIN} {
+	reverse_proxy 127.0.0.1:3923
+}
