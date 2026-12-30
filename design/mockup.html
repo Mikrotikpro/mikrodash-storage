@@ -125,6 +125,20 @@ a.dl{text-decoration:none}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:6px}
 .bar.full i{background:var(--danger)}
 .acts2{display:flex;gap:8px;flex-wrap:wrap}
+.acts2 .btn{flex:1 1 calc(50% - 4px);padding:0 12px}
+.links>li{flex-wrap:wrap}
+.links .main{flex:1 1 100%}
+.links .btn{flex:1;padding:0 8px}
+#public{min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
+#public .box{width:100%;max-width:400px;text-align:center}
+#public .card{padding:28px 20px;margin-bottom:12px}
+#public .mark{margin-inline:auto}
+#public h1{font-size:18px;overflow-wrap:anywhere}
+#public label.f{text-align:start;margin-top:16px}
+#public .btn.block{margin-top:12px;min-height:52px}
+#toast{position:fixed;z-index:50;top:12px;inset-inline:16px;margin-inline:auto;width:fit-content;max-width:calc(100% - 32px);padding:10px 18px;border-radius:12px;background:var(--text);color:var(--bg);box-shadow:var(--shadow)}
+.note{padding:8px 16px;border-top:1px solid var(--line)}
+#tray .bad{color:var(--danger)}
 .settings{display:grid;gap:16px;align-items:start}
 .settings section{padding:20px}
 .settings h2{margin-bottom:12px}
@@ -180,10 +194,19 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--accent)}
   .dl span{display:inline}
   .rows .dl{width:auto;display:inline-flex;gap:6px;padding:0 12px}
 }
+@media (min-width:600px){
+  .links>li{flex-wrap:nowrap}
+  .links .main{flex:1}
+  .links .btn{flex:none;padding:0 12px}
+  .acts2 .btn{flex:0 0 auto}
+}
 @media (min-width:760px){
-  .people>li{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 252px;align-items:center}
-  .people .acts2{flex-wrap:nowrap}
-  .people .acts2 .btn{padding:0 14px}
+  .people>li{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+  .people .acts2{grid-column:1/-1;justify-content:flex-end}
+}
+@media (min-width:1360px){
+  .people>li{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 440px}
+  .people .acts2{grid-column:auto;flex-wrap:nowrap}
 }
 @media (min-width:1024px){
   :root{--nav:0px}
@@ -232,6 +255,7 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--accent)}
   <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></symbol>
+  <symbol id="retry" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/></symbol>
   <symbol id="chev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
   <symbol id="chevd" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 </svg>
@@ -249,6 +273,8 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--accent)}
   </form>
 </section>
 
+<section id="public" hidden></section>
+
 <div id="app" hidden>
   <nav id="side" aria-label="منوی اصلی"></nav>
   <main id="main" tabindex="-1"></main>
@@ -261,6 +287,7 @@ input[type=radio]{width:20px;height:20px;accent-color:var(--accent)}
 <input type="file" id="picker" multiple hidden>
 <div class="dragover" hidden>فایل‌ها را همین‌جا رها کنید</div>
 <p class="sr" role="status" id="live"></p>
+<p id="toast" aria-hidden="true" hidden></p>
 
 <script>
 'use strict';
@@ -286,8 +313,9 @@ let items=[
 ];
 const BROKEN=5;
 let links=[
-  {name:'غروب دریاچه.jpg',url:'https://cloud.example.com/s/k3m9qa',pw:true,exp:now+6*day},
-  {name:'عکس‌های سفر',url:'https://cloud.example.com/s/h7tz2c',pw:false,exp:null}
+  {item:6,name:'غروب دریاچه.jpg',url:'https://cloud.example.com/s/k3m9qa',pw:true,exp:now+6*day},
+  {item:1,name:'عکس‌های سفر',url:'https://cloud.example.com/s/h7tz2c',pw:false,exp:null},
+  {item:8,name:'فهرست خرید.pdf',url:'https://cloud.example.com/s/p4w8nd',pw:false,exp:now-2*day}
 ];
 const ROLES={admin:'مدیر',user:'کاربر',send:'فقط ارسال (برای بک‌آپ)'};
 let users=[
@@ -308,8 +336,9 @@ const NAV=[['files','folder','فایل‌ها'],['links','link','لینک‌ها
 function render(){
   let {p,dir}=route();
   const login=p==='login';
-  $('#login').hidden=!login; $('#app').hidden=login;
-  if(login){$('#tray').hidden=true;document.body.classList.remove('has-tray');return}
+  $('#login').hidden=!login; $('#app').hidden=login||p==='s'; $('#public').hidden=p!=='s';
+  if(p==='s')vPublic(location.hash.split('/')[1]);
+  if(login||p==='s'){$('#tray').hidden=true;document.body.classList.remove('has-tray');return}
   if(!NAV.some(n=>n[0]===p)||(p==='users'&&!isAdmin())){location.replace('#files');return}
   const nav=NAV.filter(n=>n[0]!=='users'||isAdmin()).map(([k,i,t])=>`<a href="#${k}" ${k===p?'aria-current="page"':''}>${ic(i)}<span>${t}</span></a>`).join('');
   $('#bottom').innerHTML=nav;
@@ -354,18 +383,32 @@ function drawList(dir){
 }
 
 /* ---------- links, users, settings ---------- */
+const expired=l=>l.exp!==null&&l.exp<Date.now();
+const token=l=>l.url.split('/').pop();
 function vLinks(){
-  $('#main').innerHTML=head('لینک‌های اشتراکی')+(links.length?`<ul class="card rows">`+links.map((l,i)=>
-   `<li><div class="main"><span class="ft">${ic('link')}</span><span class="txt"><span class="name"><bdi>${esc(l.name)}</bdi></span><span class="muted">${l.pw?'رمزدار':'بدون رمز'} · ${l.exp?'تا '+date(l.exp):'بدون انقضا'}</span><span class="muted name"><bdi dir="ltr">${l.url}</bdi></span></span></div>
-    <button class="btn quiet" data-act="copy" data-text="${l.url}">کپی لینک</button><button class="btn quiet" data-act="unlink" data-id="${i}">حذف لینک</button></li>`).join('')+'</ul>'
+  $('#main').innerHTML=head('لینک‌های اشتراکی')+(links.length?`<ul class="card rows links">`+links.map((l,i)=>
+   `<li><div class="main"><span class="ft">${ic('link')}</span><span class="txt"><span class="name"><bdi>${esc(l.name)}</bdi></span><span class="muted">${l.pw?'رمزدار':'بدون رمز'} · ${expired(l)?'<span class="badge off">منقضی شده</span>':l.exp?'تا '+date(l.exp):'بدون انقضا'}</span><span class="muted name"><bdi dir="ltr">${l.url}</bdi></span></span></div>
+    <a class="btn quiet" href="#s/${token(l)}" style="text-decoration:none">دیدن صفحه</a><button class="btn quiet" data-act="copy" data-text="${l.url}">کپی لینک</button><button class="btn quiet danger" data-act="unlink" data-id="${i}">حذف لینک</button></li>`).join('')+'</ul>'
    :state('link','هنوز لینکی نساخته‌اید','از منوی کنار هر فایل، «اشتراک‌گذاری» را بزنید.','<a class="btn" href="#files">رفتن به فایل‌ها</a>'));
+}
+const total=x=>x.kind==='dir'?kids(x.id).reduce((n,k)=>n+total(k),0):x.mb;
+function vPublic(t){
+  const l=links.find(y=>token(y)===t), x=l&&get(l.item);
+  const gone=!l||!x||expired(l);
+  const d=!gone&&x.kind==='dir';
+  $('#public').innerHTML=`<div class="box"><div class="card"><div class="mark">${ic(gone?'link':d?'folder':x.kind)}</div>`+(gone
+    ?`<h1>این لینک دیگر کار نمی‌کند</h1><p class="muted">مهلت آن تمام شده یا فرستنده آن را برداشته است. از فرستنده لینک تازه بخواهید.</p>`
+    :`<h1><bdi>${esc(x.name)}</bdi></h1><p class="muted">${d?'پوشه · '+fa(kids(x.id).length)+' مورد · ':''}${size(total(x))}</p>
+      <form id="pubForm" novalidate>${l.pw?`<label class="f">رمز لینک<input type="password" name="pw" dir="ltr" autocomplete="off"></label><p class="err" role="alert"></p>`:''}
+      <button class="btn primary block">${ic('down')}${d?'دانلود (فایل زیپ)':'دانلود'}</button></form>`)+
+    `</div><p class="muted">میکرودش استوریج</p><a class="btn quiet" href="#links" style="text-decoration:none">بازگشت (فقط در نسخهٔ نمایشی)</a></div>`;
 }
 function vUsers(){
   $('#main').innerHTML=head('کاربران',`<button class="btn primary" data-act="addUser">افزودن کاربر</button>`)+
   `<ul class="card people">`+users.map(u=>{const pc=Math.min(100,u.used/u.quota*100);return `<li>
     <div class="who"><span class="ft">${ic('users')}</span><span class="txt"><span class="name"><bdi>${esc(u.u)}</bdi></span><span class="muted">${ROLES[u.role]}${u.on?'':'<span class="badge off">غیرفعال</span>'}${u.u===me?'<span class="badge">شما</span>':''}</span></span></div>
     <div><div class="bar ${pc>85?'full':''}" role="meter" aria-label="فضای مصرف‌شده" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i style="width:${pc}%"></i></div><span class="muted">${u.used?size(u.used):fa(0)} از ${size(u.quota)}</span></div>
-    <div class="acts2"><button class="btn" data-act="reset" data-id="${u.id}">رمز جدید</button>${u.u===me?'':`<button class="btn ${u.on?'danger':''}" data-act="toggle" data-id="${u.id}">${u.on?'غیرفعال کردن':'فعال کردن'}</button>`}</div></li>`}).join('')+'</ul>';
+    <div class="acts2"><button class="btn" data-act="reset" data-id="${u.id}">رمز جدید</button><button class="btn" data-act="quota" data-id="${u.id}">تغییر سهمیه</button>${u.u===me?'':`<button class="btn" data-act="toggle" data-id="${u.id}">${u.on?'غیرفعال کردن':'فعال کردن'}</button><button class="btn danger" data-act="delUser" data-id="${u.id}">حذف کاربر</button>`}</div></li>`}).join('')+'</ul>';
 }
 const copyRow=t=>`<div class="copyrow"><div class="code">${esc(t)}</div><button type="button" class="btn" data-act="copy" data-text="${esc(t)}">کپی</button></div>`;
 function vSettings(){
@@ -381,6 +424,7 @@ function vSettings(){
      <ol><li>در دستگاه یا برنامهٔ پشتیبان‌گیر، این نشانی را وارد کنید:${copyRow('https://cloud.example.com/backup/')}</li>
      <li>نام کاربری: <bdi>bak</bdi></li><li>رمز همین حساب را وارد کنید. اگر آن را ندارید، در <a href="#users" style="color:var(--accent);display:inline-block;min-width:44px;min-height:44px;padding-block:8px;text-align:center">کاربران</a> رمز جدید بسازید.</li>
      <li>فایل خالی نفرستید.</li></ol></section>`:''}
+   <section class="card"><h2>فقط در نسخهٔ نمایشی</h2><p class="muted" style="margin-bottom:12px">همهٔ حالت‌های پنجرهٔ آپلود را کنار هم ببینید.</p><button class="btn" data-act="demoUp">نمایش حالت‌های آپلود</button></section>
    <section class="card"><h2>خروج</h2><p class="muted" style="margin-bottom:12px">با حساب <bdi>${me}</bdi> وارد شده‌اید.</p><button class="btn danger" data-act="logout">خروج از حساب</button></section></div>`;
 }
 
@@ -417,14 +461,14 @@ function form(title,body,onOk){
 }
 const done=msg=>{dlg.close();render();restore();say(msg)};
 function menu(x,btn){
-  open(`<bdi>${esc(x.name)}</bdi>`,`<div class="menu">${[['share','share','اشتراک‌گذاری'],['rename','edit','تغییر نام'],['move','move','انتقال'],['del','trash','حذف']].map(([a,i,t])=>`<button data-act="${a}" data-id="${x.id}" ${a==='del'?'class="danger"':''}>${ic(i)}${t}</button>`).join('')}</div>`,btn);
+  open(`<bdi>${esc(x.name)}</bdi>`,`<div class="menu">${[...(x.kind==='dir'?[['zip','down','دانلود (فایل زیپ)']]:[]),['share','share','اشتراک‌گذاری'],['rename','edit','تغییر نام'],['move','move','انتقال'],['del','trash','حذف']].map(([a,i,t])=>`<button data-act="${a}" data-id="${x.id}" ${a==='del'?'class="danger"':''}>${ic(i)}${t}</button>`).join('')}</div>`,btn);
 }
 function share(x){
   form('اشتراک‌گذاری',`<p class="muted" style="margin-bottom:12px"><bdi>${esc(x.name)}</bdi></p>
    <label class="f">رمز لینک (اختیاری)<input type="password" name="pw" autocomplete="new-password" dir="ltr"></label>
    <label class="f">اعتبار<select name="exp"><option value="1">${fa(1)} روز</option><option value="7" selected>${fa(7)} روز</option><option value="30">${fa(30)} روز</option><option value="0">بدون انقضا</option></select></label>
    ${foot('ساخت لینک')}`,f=>{
-    const n=+f.exp.value, l={name:x.name,url:'https://cloud.example.com/s/'+rnd(6),pw:!!f.pw.value,exp:n?Date.now()+n*day:null};
+    const n=+f.exp.value, l={item:x.id,name:x.name,url:'https://cloud.example.com/s/'+rnd(6),pw:!!f.pw.value,exp:n?Date.now()+n*day:null};
     links.unshift(l);
     open('لینک آماده است',`${copyRow(l.url)}<p class="muted" style="margin:12px 0">${l.pw?'رمزدار':'بدون رمز'} · ${l.exp?'معتبر تا '+date(l.exp):'بدون انقضا'}</p><button class="btn primary block" data-act="close">تمام</button>`);
     if(route().p==='links')vLinks();
@@ -472,6 +516,20 @@ function toggle(u){
   form('غیرفعال کردن حساب',`<p><bdi>${u.u}</bdi> دیگر نمی‌تواند وارد شود. فایل‌هایش می‌ماند.</p>${foot('غیرفعال کن','danger')}`,()=>{u.on=false;done('غیرفعال شد')});
 }
 
+function quota(u){
+  const opts=[...new Set([5,10,20,50,100].map(g=>g*1024).concat(u.quota))].sort((a,b)=>a-b);
+  form('تغییر سهمیه',`<p class="muted" style="margin-bottom:12px"><bdi>${u.u}</bdi> · مصرف فعلی: ${u.used?size(u.used):fa(0)}</p>
+   <label class="f">سهمیهٔ فضا<select name="q">${opts.map(q=>`<option value="${q}" ${q===u.quota?'selected':''}>${size(q)}</option>`).join('')}</select></label>
+   <p class="err" role="alert"></p>${foot('ذخیره')}`,f=>{u.quota=+f.q.value;done('سهمیه تغییر کرد')});
+  const q=$('select',dlg), warn=()=>$('.err',dlg).textContent=+q.value<u.used?'کمتر از مصرف فعلی است؛ آپلود تازه ممکن نمی‌شود.':'';
+  q.onchange=warn;warn();
+}
+function delUser(u){
+  form('حذف کاربر؟',`<p>حساب <bdi>${u.u}</bdi> برای همیشه حذف می‌شود و برنمی‌گردد. فایل‌های روی دیسک پاک نمی‌شوند.</p>${foot('حذف کاربر','danger')}`,()=>{users=users.filter(y=>y!==u);done('کاربر حذف شد')});
+}
+let toastTimer;
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;say(t);clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,2500)}
+
 /* ---------- preview ---------- */
 function preview(x){
   back=remember();
@@ -488,41 +546,61 @@ function add(files){
   if(!files.length||$('#app').hidden)return;
   const {dir}=route();
   const target=dir===BROKEN&&!retried?0:dir;
-  for(const f of files)uploads.push({id:++seq,name:f.name,mb:f.size/1048576,type:f.type,dir:target,pc:0,paused:false});
+  const u=users.find(y=>y.u===me);
+  for(const f of files){
+    const mb=f.size/1048576;
+    const fail=u&&u.used+mb>u.quota?'quota':mb>76*1024?'disk':'';
+    uploads.push({id:++seq,name:f.name,mb,type:f.type,dir:target,pc:0,paused:false,st:'prep',h:0,fail});
+  }
   folded=false;drawTray();say('آپلود شروع شد');
 }
-const upText=u=>u.pc>=100?'انجام شد':(u.paused?'متوقف · ':'')+fa(u.pc)+'٪ از '+size(u.mb);
+const WHY={net:'ناموفق: ارتباط قطع شد',quota:'ناموفق: سهمیهٔ شما پر است',disk:'ناموفق: دیسک روتر پر است'};
+const active=u=>u.st==='prep'||u.st==='up';
+const upText=u=>u.st==='done'?'انجام شد':u.st==='fail'?WHY[u.fail]:u.st==='prep'?'در حال آماده‌سازی… '+fa(u.h)+'٪':(u.paused?'متوقف · ':'')+fa(u.pc)+'٪ از '+size(u.mb);
+const barPc=u=>u.st==='prep'?u.h:u.pc;
 function drawTray(){
   const t=$('#tray'), show=uploads.length&&!$('#app').hidden;
   t.hidden=!show;document.body.classList.toggle('has-tray',!!show);
   if(!show)return;
-  const left=uploads.filter(u=>u.pc<100).length;
+  const left=uploads.filter(active).length, bad=uploads.filter(u=>u.st==='fail').length;
   const keep=t.contains(document.activeElement)?remember():null;
-  t.innerHTML=`<header><h2>${left?'در حال آپلود '+fa(left)+' فایل':'آپلود تمام شد'}</h2>
+  const btn=(act,u,i,label)=>`<button class="icon" data-act="${act}" data-id="${u.id}" aria-label="${label} ${esc(u.name)}" title="${label}">${ic(i)}</button>`;
+  t.innerHTML=`<header><h2>${left?'در حال آپلود '+fa(left)+' فایل':bad?fa(bad)+' فایل آپلود نشد':'آپلود تمام شد'}</h2>
     <button class="icon" data-act="fold" aria-expanded="${!folded}" aria-label="${folded?'باز کردن':'جمع کردن'} فهرست آپلود">${ic('chevd')}</button>
     ${left?'':`<button class="icon" data-act="clearUp" aria-label="بستن">${ic('x')}</button>`}</header>
-   <ul ${folded?'hidden':''}>`+uploads.map(u=>`<li data-up="${u.id}"><span class="txt"><span class="name"><bdi>${esc(u.name)}</bdi></span><span class="muted">${upText(u)}</span><div class="bar"><i style="width:${u.pc}%"></i></div></span>
-     ${u.pc<100?`<button class="icon" data-act="pause" data-id="${u.id}" aria-label="${u.paused?'ادامهٔ':'توقف'} آپلود ${esc(u.name)}">${ic(u.paused?'play':'pause')}</button>`:''}</li>`).join('')+'</ul>';
-  if(keep)$(keep,t)?.focus();
+   <ul ${folded?'hidden':''}>`+uploads.map(u=>`<li data-up="${u.id}"><span class="txt"><span class="name"><bdi>${esc(u.name)}</bdi></span><span class="muted ${u.st==='fail'?'bad':''}">${upText(u)}</span><div class="bar ${u.st==='fail'?'full':''}"><i style="width:${barPc(u)}%"></i></div></span>
+     ${u.st==='up'?btn('pause',u,u.paused?'play':'pause',u.paused?'ادامهٔ آپلود':'توقف آپلود'):u.st==='fail'?btn('again',u,'retry','تلاش دوباره'):''}${u.st!=='done'?btn('cancel',u,'x','لغو آپلود'):''}</li>`).join('')+'</ul>'+
+   (left||bad?`<p class="muted note" ${folded?'hidden':''}>اگر صفحه را تازه کنید یا ببندید، برای ادامه باید همان فایل را دوباره انتخاب کنید.</p>`:'');
+  if(keep)($(keep,t)||$('[data-act=fold]',t)).focus();
   document.body.style.setProperty('--tray',t.offsetHeight+'px');
 }
+function demoUploads(){
+  const d=(name,mb,st,pc,fail='',paused=false)=>({id:++seq,name,mb,type:'',dir:0,pc,paused,st,h:40,fail});
+  uploads=[d('نمونه-آماده‌سازی.mp4',700,'prep',0),d('نمونه-متوقف.zip',350,'up',35,'',true),d('نمونه-قطع-شده.mp4',120,'fail',60,'net'),d('نمونه-سهمیه.iso',4200,'fail',0,'quota'),d('نمونه-دیسک-پر.img',900,'fail',80,'disk')];
+  folded=false;drawTray();
+}
 setInterval(()=>{
-  let changed=false, finished=false;
+  let changed=false, finished=false, redraw=false;
   for(const u of uploads){
-    if(u.paused||u.pc>=100)continue;
+    if(u.st==='prep'){
+      u.h=Math.min(100,u.h+20);changed=true;
+      if(u.h===100){redraw=true;u.st=u.fail?'fail':'up'}
+      continue;
+    }
+    if(u.st!=='up'||u.paused)continue;
     u.pc=Math.min(100,u.pc+Math.max(2,Math.min(9,Math.round(20/(u.mb+1)))));changed=true;
     if(u.pc===100){
-      finished=true;
+      finished=true;u.st='done';
       const kind=u.type.startsWith('image/')?'img':u.type.startsWith('video/')?'vid':'file';
       if(!u.dir||get(u.dir))items.push({id:++seq,parent:u.dir,name:u.name,kind,mb:u.mb,t:Date.now()});
       say('آپلود شد: '+u.name);
     }
   }
   if(!changed)return;
-  if(finished)drawTray();
+  if(finished||redraw)drawTray();
   else for(const u of uploads){
     const li=$(`#tray [data-up="${u.id}"]`);
-    if(li){$('.muted',li).textContent=upText(u);$('.bar i',li).style.width=u.pc+'%'}
+    if(li){$('.muted',li).textContent=upText(u);$('.bar i',li).style.width=barPc(u)+'%'}
   }
   const r=route();
   if(finished&&r.p==='files'&&$('#listing')){
@@ -531,7 +609,6 @@ setInterval(()=>{
     if(keep)$(keep,$('#listing'))?.focus();
   }
 },400);
-
 /* ---------- events ---------- */
 async function copy(b){
   try{await navigator.clipboard.writeText(b.dataset.text)}catch{const r=document.createRange(),c=b.parentElement.querySelector('.code');if(c){r.selectNodeContents(c);getSelection().removeAllRanges();getSelection().addRange(r)}document.execCommand('copy')}
@@ -556,6 +633,11 @@ document.addEventListener('click',e=>{
       const name=f.n.value.trim();if(!name)return;
       items.push(F(Date.now(),route().dir,name,'dir',0,0));done('پوشه ساخته شد')}),
     unlink:()=>{links.splice(id,1);render();say('لینک حذف شد')},
+    zip:()=>{dlg.close();toast('دانلود زیپ شروع شد (نمایشی): '+x.name)},
+    quota:()=>quota(u), delUser:()=>delUser(u),
+    again:()=>{const p=uploads.find(y=>y.id===id);Object.assign(p,{st:'prep',h:0,fail:'',paused:false});drawTray()},
+    cancel:()=>{uploads=uploads.filter(y=>y.id!==id);drawTray();say('آپلود لغو شد');($('#tray [data-act=fold]')||$('#main')).focus()},
+    demoUp:demoUploads,
     addUser:addUser, reset:()=>reset(u), toggle:()=>toggle(u),
     logout:()=>{uploads=[];me='admin';location.hash='login'},
     play:()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'توقف':'پخش');b.innerHTML=ic(on?'pause':'play')},
@@ -571,6 +653,12 @@ $('#loginForm').addEventListener('submit',e=>{
   me=u==='sara'?'sara':'admin';f.reset();$('.err',f).textContent='';location.hash='files';
 });
 document.addEventListener('submit',e=>{
+  if(e.target.id==='pubForm'){
+    e.preventDefault();const f=e.target;
+    if(f.pw&&!f.pw.value){$('.err',f).textContent='رمز لینک را وارد کنید.';return}
+    if(f.pw)$('.err',f).textContent='';
+    toast('دانلود شروع شد (نمایشی)');return;
+  }
   if(e.target.id!=='pwForm')return;
   e.preventDefault();const f=e.target, m=$('.err',f);
   const bad=!f.old.value?'رمز فعلی را وارد کنید.':f.a.value.length<8?'رمز جدید کوتاه است.':f.a.value!==f.b.value?'تکرار رمز یکسان نیست.':'';
