@@ -55,7 +55,7 @@
 :if ($domainIp != $wanIp) do={ :put "WARNING: $mdsDomain is $domainIp but $mdsWan has $wanIp. It works only if $domainIp is forwarded to this router." }
 
 :if ([:len [/ip address find where address~"^172\\.31\\.250\\."]] > 0) do={ :error "subnet 172.31.250.0/24 is already used" }
-:foreach n in=[/ip firewall nat find where chain=dstnat disabled=no dynamic=no] do={
+:foreach n in=[/ip firewall nat find where chain=dstnat !disabled dynamic=no] do={
   :local p [:tostr [/ip firewall nat get $n dst-port]]
   :if ($p~"(^|[,;])(80|443)([,;-]|\$)") do={ :error "a dst-nat rule already uses port 80 or 443; remove or change it first" }
 }
@@ -88,12 +88,12 @@ $add t=filter c=input b=$a p="action=drop connection-state=new in-interface=br-m
 $add t=filter c=forward b=$a p="action=accept connection-state=established,related in-interface=br-mdstorage"
 $add t=filter c=forward b=$a p="action=accept connection-state=established,related out-interface=br-mdstorage"
 $add t=filter c=forward b=$a p="action=accept connection-nat-state=dstnat out-interface=br-mdstorage"
-$add t=filter c=forward b=$a p="action=accept in-interface=br-mdstorage out-interface=$mdsWan"
+$add t=filter c=forward b=$a p=("action=accept in-interface=br-mdstorage out-interface=" . $mdsWan)
 $add t=filter c=forward b=$a p="action=drop connection-state=new in-interface=br-mdstorage"
 # no masquerade towards the container, so it sees the visitor's real address
 :set a [$first t=nat c=srcnat]
 $add t=nat c=srcnat b=$a p="action=accept dst-address=172.31.250.0/24"
-:if ([:len [/ip firewall nat find where chain=srcnat action=masquerade disabled=no]] = 0) do={ :put "WARNING: no masquerade rule found; the container needs internet access through $mdsWan" }
+:if ([:len [/ip firewall nat find where chain=srcnat action=masquerade !disabled]] = 0) do={ :put "WARNING: no masquerade rule found; the container needs internet access through $mdsWan" }
 
 # ---- container ----
 :put "creating the container..."
