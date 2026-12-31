@@ -11,7 +11,7 @@ let query = '';
 let shownDir = '';
 
 const EXT = {
-  img: /^(jpe?g|png|gif|webp|bmp|avif|heic|svg)$/i,
+  img: /^(jpe?g|png|gif|webp|bmp|avif|heic|heif|svg)$/i,
   vid: /^(mp4|webm|mov|mkv|m4v|ogv)$/i,
   music: /^(mp3|m4a|aac|ogg|opus|wav|flac)$/i,
 };
@@ -279,15 +279,30 @@ function preview(x, segs, kind) {
   rememberFocus();
   const view = $('#view');
   const src = fileUrl(segs);
-  const media = kind === 'img' ? h('img', { src, alt: x.name })
+  // browsers other than Safari cannot show HEIC: the server converts it
+  const heic = /\.(heic|heif)$/i.test(x.name);
+  const media = kind === 'img' ? h('img', { src: heic ? null : src, alt: x.name })
     : h(kind === 'vid' ? 'video' : 'audio', { src, controls: true, playsinline: true, preload: 'metadata' });
   const failed = () => media.replaceWith(h('p', null, 'پیش‌نمایش این فایل در این مرورگر ممکن نیست. آن را دانلود کنید.'));
   media.addEventListener('error', failed);
   view.replaceChildren(
     h('div', { class: 'dh' }, h('h2', { id: 'vt' }, h('bdi', null, x.name)),
       h('button', { class: 'icon', type: 'button', 'aria-label': 'بستن', onclick: () => view.close() }, icon('x'))),
-    h('div', { class: 'stage' }, media),
+    h('div', { class: 'stage' }, heic ? h('p', { role: 'status' }, 'در حال آماده‌سازی تصویر…') : null, media),
     h('div', { class: 'bot' }, h('a', { class: 'btn plain', href: src + '?dl', download: x.name }, icon('down'), 'دانلود'),
       h('button', { class: 'btn', type: 'button', onclick: () => { view.close(); share(segs, false, x.name); } }, icon('share'), 'اشتراک‌گذاری')));
   view.showModal();
+  if (heic) converted(src, media, failed);
+}
+
+// copyparty answers a failed conversion with a placeholder SVG, so look at what came back
+async function converted(src, img, failed) {
+  const note = img.previousSibling;
+  try {
+    const blob = await (await cp(src + '?th=wf3')).blob();
+    if (!/^image\/(webp|jpeg)/.test(blob.type)) throw new Error(blob.type);
+    img.src = URL.createObjectURL(blob);
+    img.addEventListener('load', () => URL.revokeObjectURL(img.src), { once: true });
+  } catch { failed(); }
+  note?.remove();
 }

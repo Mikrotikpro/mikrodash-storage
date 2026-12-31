@@ -4,6 +4,10 @@ copyparty 1.20.29  - MIT          - https://github.com/9001/copyparty
 Caddy 2.11.9       - Apache-2.0   - https://github.com/caddyserver/caddy
 FFmpeg             - GPL/LGPL     - https://ffmpeg.org
                      build recipe and sources: https://github.com/9001/copyparty/tree/v1.20.29/scripts/docker
+pillow-heif 1.9.0  - BSD-3-Clause - https://github.com/bigcat88/pillow_heif  (not on 32-bit ARM)
+                     its wheel carries libheif and libde265 (LGPL) and x265 (GPL);
+                     licenses: /usr/lib/python3.14/site-packages/pillow_heif-1.9.0.dist-info
+                     HEVC may be covered by patents in some countries
 Vazirmatn font     - OFL-1.1      - https://github.com/rastikerdar/vazirmatn
                      license text: /etc/mds/web/fonts/OFL.txt
 Alpine Linux packages keep their own licenses: https://pkgs.alpinelinux.org
