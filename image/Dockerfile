@@ -33,6 +33,6 @@ LABEL org.opencontainers.image.title="mikrodash-storage" \
       org.opencontainers.image.description="Personal cloud storage for MikroTik routers (copyparty + Caddy)" \
       org.opencontainers.image.url="https://github.com/9001/copyparty" \
       org.opencontainers.image.source="https://github.com/Mikrotikpro/mikrodash-storage" \
-      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND GPL-3.0-or-later AND OFL-1.1"
+      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND GPL-3.0-or-later AND LGPL-3.0-or-later AND BSD-3-Clause AND OFL-1.1"
 EXPOSE 80 443
 ENTRYPOINT ["/bin/ash", "/etc/mds/start.sh"]

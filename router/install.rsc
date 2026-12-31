@@ -13,7 +13,7 @@
 
 # ---- checks: nothing is changed until all of them pass ----
 :if ([:len $mdsDomain] = 0) do={ :error "set first:  :global mdsDomain \"your.domain\"" }
-:if ([:len $mdsImage] = 0) do={ :set mdsImage "ghcr.io/mikrotikpro/mikrodash-storage:0.1.0" }
+:if ([:len $mdsImage] = 0) do={ :set mdsImage "ghcr.io/mikrotikpro/mikrodash-storage:0.2.0" }
 
 :local ver [/system resource get version]
 :local dot [:find $ver "."]
