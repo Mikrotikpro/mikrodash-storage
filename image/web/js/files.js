@@ -17,6 +17,8 @@ const EXT = {
 };
 const kindOf = name => Object.keys(EXT).find(k => EXT[k].test(name.split('.').pop())) || 'file';
 
+const isHeic = name => /\.(heic|heif)$/i.test(name);
+
 // route parts -> path segments, or null if not a safe path
 export function parseDir(parts) {
   try {
@@ -126,7 +128,8 @@ function row(x, dir, grid) {
   const kind = x.isDir ? 'folder' : kindOf(x.name);
   const thumb = h('span', { class: 'ft' + (x.isDir ? ' dir' : '') }, icon(kind));
   if ((kind === 'img' || kind === 'vid') && !x.partial && x.sz) {
-    const img = h('img', { src: fileUrl(segs) + '?th=w', alt: '', loading: 'lazy' });
+    // HEIC only converts to JPEG here: the image's Pillow writes no WebP, and ffmpeg reads no HEVC
+    const img = h('img', { src: fileUrl(segs) + (isHeic(x.name) ? '?th=j' : '?th=w'), alt: '', loading: 'lazy' });
     img.addEventListener('error', () => img.remove());
     thumb.append(img);
   }
@@ -280,7 +283,7 @@ function preview(x, segs, kind) {
   const view = $('#view');
   const src = fileUrl(segs);
   // browsers other than Safari cannot show HEIC: the server converts it
-  const heic = /\.(heic|heif)$/i.test(x.name);
+  const heic = isHeic(x.name);
   const media = kind === 'img' ? h('img', { src: heic ? null : src, alt: x.name })
     : h(kind === 'vid' ? 'video' : 'audio', { src, controls: true, playsinline: true, preload: 'metadata' });
   const failed = () => media.replaceWith(h('p', null, 'پیش‌نمایش این فایل در این مرورگر ممکن نیست. آن را دانلود کنید.'));
@@ -299,7 +302,7 @@ function preview(x, segs, kind) {
 async function converted(src, img, failed) {
   const note = img.previousSibling;
   try {
-    const blob = await (await cp(src + '?th=wf3')).blob();
+    const blob = await (await cp(src + '?th=jf3')).blob();
     if (!/^image\/(webp|jpeg)/.test(blob.type)) throw new Error(blob.type);
     img.src = URL.createObjectURL(blob);
     img.addEventListener('load', () => URL.revokeObjectURL(img.src), { once: true });

@@ -63,9 +63,11 @@ docker exec $name python3 -c 'from PIL import Image
 from pillow_heif import register_heif_opener; register_heif_opener()
 x = Image.Exif(); x[274] = 6   # stored landscape, shown portrait
 Image.new("RGB", (1600, 1200), "red").save("/w/docs/IMG_1.HEIC", exif=x.tobytes())'
-curls -b "$tmp/sara" -D "$tmp/h" -o "$tmp/th" "$url/f/docs/IMG_1.HEIC?th=wf3"
+curls -b "$tmp/sara" -D "$tmp/h" -o "$tmp/th" "$url/f/docs/IMG_1.HEIC?th=jf3"
 got=$(docker exec -i $name python3 -c 'import sys,io; from PIL import Image; i=Image.open(io.BytesIO(sys.stdin.buffer.read())); print(i.format, i.width < i.height, i.height >= 1200)' < "$tmp/th" || true)
 [[ $got == *"True True" ]] && pass "HEIC preview ($got)" || fail "HEIC preview: $got $(cat "$tmp/h")"
+curls -b "$tmp/sara" -D "$tmp/h" -o /dev/null "$url/f/docs/IMG_1.HEIC?th=j"
+grep -qi '^content-type: image/jpeg' "$tmp/h" && pass "HEIC list thumbnail" || fail "HEIC thumbnail: $(cat "$tmp/h")"
 
 # ----- uploaded pages must not run -----
 echo '<script>alert(1)</script>' > "$tmp/x.html"
