@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>میکرودش استوریج</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<noscript><p class="state">برای استفاده از این صفحه باید جاوااسکریپت روشن باشد.</p></noscript>
+<section id="login" hidden></section>
+<div id="app" hidden>
+  <nav id="side" aria-label="منوی اصلی"></nav>
+  <main id="main" tabindex="-1"></main>
+  <nav id="bottom" aria-label="منوی اصلی"></nav>
+</div>
+<section id="tray" class="card" hidden aria-label="آپلودها"></section>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<dialog id="view" aria-labelledby="vt"></dialog>
+<input type="file" id="picker" multiple hidden>
+<div class="dragover" hidden>فایل‌ها را همین‌جا رها کنید</div>
+<p class="sr" role="status" id="live"></p>
+<p id="toast" aria-hidden="true" hidden></p>
+</body>
+</html>

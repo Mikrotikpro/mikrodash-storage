@@ -4,6 +4,141 @@
 	{$MDS_ACME_OPTION}
 }
 
+# the web app's own pages
+(app) {
+	header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+	header Cache-Control no-cache
+	root * /etc/mds/web
+	file_server
+}
+
 {$DOMAIN} {
-	reverse_proxy 127.0.0.1:3923
+	header -Server
+
+	# user files must never run script; PDF viewers refuse sandboxed documents
+	map {path} {file_csp} {
+		~(?i)\.pdf$ "frame-ancestors 'self'"
+		default "sandbox"
+	}
+
+	route {
+		request_header -PW
+
+		# refuse anything Caddy and copyparty could read differently (checked on the URL as sent)
+		@ambiguous vars_regexp {http.request.orig_uri} `(?i)^[^?]*(\\|%5c|%2f|%00|%0a|%0d|//|/(\.|%2e){1,2}(/|\?|$))`
+		respond @ambiguous 403
+
+		@internal path_regexp `(?i)/\.(cpr|hist|uqe)(/|$)`
+		respond @internal 404
+
+		# copyparty's own pages, server controls and password-in-URL; it reads query names case-insensitively
+		@control vars_regexp {http.request.uri.query} `(?i)(^|&)(pw|reload|stack|setck|reset|hc|shares|eshare|dls|ru|idp|h|ups|unpost|rss|opds|wopi|qr|smsg|scan|tree|edit|edit2|v|b|doc|mime|tail|cf_challenge)(=|&|$)`
+		respond @control 403
+
+		@api path_regexp ^/api/
+		handle @api {
+			header X-Content-Type-Options nosniff
+			reverse_proxy 127.0.0.1:3924
+		}
+
+		@login {
+			method POST
+			path /
+			header Content-Type multipart/form-data*
+			expression `{query} == ""`
+		}
+		handle @login {
+			reverse_proxy 127.0.0.1:3923
+		}
+
+		# a folder address opens the app unless it asks for data, never copyparty's listing page
+		@folder_page {
+			method GET HEAD
+			path_regexp ^/(f|backup)(/(.*/)?)?$
+			not vars_regexp {http.request.uri.query} `(?i)(^|&)(ls|zip|tar)(=|&|$)`
+		}
+		handle @folder_page {
+			rewrite * /index.html
+			import app
+		}
+
+		# the same for a folder address typed without the slash; only the disk tells it from a file
+		@bare_folder {
+			method GET HEAD
+			path_regexp bare ^(?:/f)?/((?:backup/)?.*[^/])$
+			path /f/* /backup/*
+			file {
+				root /w
+				try_files /{re.bare.1}/
+			}
+			not vars_regexp {http.request.uri.query} `(?i)(^|&)(ls|zip|tar|dl|th)(=|&|$)`
+		}
+		handle @bare_folder {
+			rewrite * /index.html
+			import app
+		}
+
+		@share_page {
+			method GET HEAD
+			path_regexp ^/s/[A-Za-z0-9_-]+(/|/.*/)?$
+			not vars_regexp {http.request.uri.query} `(?i)(^|&)(ls|zip|tar)(=|&|$)`
+		}
+		handle @share_page {
+			rewrite * /share.html
+			import app
+		}
+
+		# share links: never the visitor's own login; the link password travels in cookie mdsh
+		@share {
+			method GET HEAD
+			path_regexp ^/s/[A-Za-z0-9_-]+/
+		}
+		handle @share {
+			request_header PW {http.request.cookie.mdsh}
+			request_header -Cookie
+			request_header -Authorization
+			reverse_proxy 127.0.0.1:3923 {
+				header_down -Set-Cookie
+				header_down Content-Security-Policy "{file_csp}"
+				header_down X-Content-Type-Options nosniff
+				header_down Referrer-Policy no-referrer
+			}
+		}
+
+		# the backup address of phase 1
+		@backup {
+			method GET HEAD PUT POST DELETE
+			path_regexp ^/backup/
+		}
+		handle @backup {
+			uri path_regexp ^/backup/ /f/backup/
+			reverse_proxy 127.0.0.1:3923 {
+				header_down Content-Security-Policy "{file_csp}"
+				header_down X-Content-Type-Options nosniff
+				header_down Referrer-Policy no-referrer
+			}
+		}
+
+		@files {
+			method GET HEAD POST
+			path_regexp ^/f/
+		}
+		handle @files {
+			reverse_proxy 127.0.0.1:3923 {
+				header_down Content-Security-Policy "{file_csp}"
+				header_down X-Content-Type-Options nosniff
+				header_down Referrer-Policy no-referrer
+			}
+		}
+
+		handle {
+			@read method GET HEAD
+			handle @read {
+				import app
+			}
+			respond 405
+		}
+	}
 }
