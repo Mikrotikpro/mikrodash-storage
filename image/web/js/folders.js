@@ -6,7 +6,10 @@ import { app } from './app.js';
 
 export function folderNameError(n) {
   if (!n) return 'نام پوشه را بنویسید.';
-  if ([...n].length > 64 || !/^[\p{Script=Latin}\p{Script=Arabic}\p{M}\p{Nd}\u200c _-]+$/u.test(n) || n !== n.trim() || /[\u060c\u061b\u061f\u066a-\u066d]/.test(n))
+  // same rule as the service: ASCII letters and digits, accented Latin, Persian letters, marks and digits
+  const fine = [...n].every(c => /[A-Za-z0-9 _\u200c-]/.test(c) || (/[\u00c0-\u024f]/.test(c) && /\p{L}/u.test(c))
+    || (/[\u0600-\u06ff]/.test(c) && /[\p{L}\p{M}\p{Nd}]/u.test(c)));
+  if ([...n].length > 64 || !fine || n !== n.trim() || !/[\p{L}\p{N}]/u.test(n))
     return 'نام پوشه فقط حرف فارسی یا انگلیسی، عدد، فاصله، - و _ باشد (تا ۶۴ نویسه).';
   if (/^(backup|_mds)$/i.test(n)) return 'این نام رزرو شده است.';
   return '';
@@ -43,7 +46,7 @@ export function newFolder() {
 
 export function renameFolder(folder) {
   const name = h('input', { type: 'text', dir: 'auto', value: folder.name });
-  form('تغییر نام پوشه', [field('نام جدید', name), h('p', { class: 'muted hint' }, 'دسترسی کاربران حفظ می‌شود.')], 'ذخیره', async () => {
+  form('تغییر نام پوشه', [field('نام جدید', name), h('p', { class: 'muted hint' }, 'دسترسی کاربران حفظ می‌شود، ولی لینک‌های اشتراکی این پوشه حذف می‌شوند.')], 'ذخیره', async () => {
     const n = name.value.normalize('NFC').trim();
     if (n === folder.name) return close();
     if (folderNameError(n)) return folderNameError(n);
@@ -69,7 +72,7 @@ export async function editAccess(folder) {
   try { users = (await api('GET', 'users')).users.filter(u => !u.admin && u.name !== 'bak'); }
   catch (e) { close(); return toast(e.message); }
   const boxes = users.map(u => h('input', { type: 'checkbox', checked: u.folders.includes(folder.name) }));
-  form('دسترسی‌ها', [h('p', { class: 'muted hint' }, h('bdi', null, folder.name), ' · مدیر همیشه دسترسی دارد.'),
+  form('دسترسی‌ها', [h('p', { class: 'muted hint' }, h('bdi', null, folder.name), ' · مدیر همیشه دسترسی دارد. با برداشتن تیک یک کاربر، لینک‌های اشتراکی او در این پوشه حذف می‌شوند.'),
     users.length ? h('fieldset', null, h('legend', { class: 'sr' }, 'کاربران'), users.map((u, i) =>
       h('label', { class: 'check' }, boxes[i], icon('users'), h('bdi', null, u.name))))
       : h('p', { class: 'hint' }, 'هنوز کاربری ندارید. از صفحهٔ «کاربران» اضافه کنید.')], 'ذخیره', async () => {

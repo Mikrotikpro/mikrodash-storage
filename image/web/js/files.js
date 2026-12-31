@@ -3,7 +3,7 @@ import { $, h, icon, fa, size, date, bar, state, random } from './dom.js';
 import { api, cp, ls, multipart, rawPath, fileUrl, encPath } from './api.js';
 import { open, close, menu, form, field, copyRow, toast, say, focusKey, focusOn, rememberFocus } from './ui.js';
 import { app } from './app.js';
-import { newFolder, editFolder, renameFolder, editAccess, deleteFolder } from './folders.js';
+import { folderNameError, newFolder, editFolder, renameFolder, editAccess, deleteFolder } from './folders.js';
 import { pickFiles } from './upload.js';
 
 export const here = { dir: null };   // folder on screen as path segments ([] = home), null elsewhere
@@ -42,6 +42,12 @@ export async function filesView(rest, alive) {
   if (dir && !allowed(dir)) await app.reload();
   if (!dir || !allowed(dir)) { location.replace('#files'); return null; }
   if (dir.join('/') !== shownDir) { query = ''; shownDir = dir.join('/'); }
+
+  if (app.me.name === 'bak') {
+    here.dir = ['backup'];
+    return [head(), state('up', 'این حساب فقط فایل می‌فرستد', 'فایل‌ها به پوشهٔ پشتیبان می‌روند و از این حساب دیده نمی‌شوند.',
+      h('button', { class: 'btn primary', type: 'button', onclick: () => pickFiles(['backup']) }, icon('up'), 'آپلود فایل'))];
+  }
 
   let data;
   try { data = dir.length ? await ls(fileUrl(dir, true)) : await homeData(); }
@@ -163,8 +169,10 @@ function actions(x, dir, anchor) {
   if (x.top) {
     // top-level folders are managed by the admin through the service only
     if (app.me.admin) {
-      if (!x.reserved) items.push(['users', 'دسترسی‌ها', () => editAccess(x)]);
-      items.push(['drive', 'سقف فضا', () => editFolder(x)]);
+      // a name from an older install (for example with a dot) must be changed before it can be granted or limited
+      const named = run => () => x.reserved || !folderNameError(x.name) ? run(x) : (close(), toast('اول نام این پوشه را تغییر دهید.'));
+      if (!x.reserved) items.push(['users', 'دسترسی‌ها', named(editAccess)]);
+      items.push(['drive', 'سقف فضا', named(editFolder)]);
       if (!x.reserved) items.push(['edit', 'تغییر نام', () => renameFolder(x)], ['trash', 'حذف', () => deleteFolder(x), 'danger']);
     }
   } else {

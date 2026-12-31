@@ -1,5 +1,5 @@
 // Admin: users and which folders each may use.
-import { h, icon, fa, random } from './dom.js';
+import { h, icon, random, PASSWORD_RULE, passwordError } from './dom.js';
 import { api } from './api.js';
 import { form, field, open, close, copyRow, toast } from './ui.js';
 import { app } from './app.js';
@@ -46,7 +46,7 @@ function person(u, folders) {
 // Checkboxes for existing folders, plus creating a new folder in place.
 function folderPicker(folders, selected) {
   const chosen = new Set(selected);
-  const names = folders.filter(f => !f.reserved && f.name !== 'backup').map(f => f.name);
+  const names = folders.filter(f => !f.reserved && !folderNameError(f.name)).map(f => f.name);
   const list = h('div');
   const add = name => list.append(h('label', { class: 'check' },
     h('input', { type: 'checkbox', checked: chosen.has(name), onchange: e => e.target.checked ? chosen.add(name) : chosen.delete(name) }),
@@ -75,13 +75,11 @@ function folderPicker(folders, selected) {
   return { node, create, chosen: () => [...chosen] };
 }
 
-const passwordError = p => p.length < 8 || p.length > 64 || p !== p.trim() ? 'رمز باید ۸ تا ۶۴ نویسه باشد و با فاصله شروع یا تمام نشود.' : '';
-
 function addUser(folders) {
   const name = h('input', { type: 'text', dir: 'ltr', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   const password = h('input', { type: 'password', dir: 'ltr', autocomplete: 'new-password' });
   const picker = folderPicker(folders, []);
-  form('افزودن کاربر', [field('نام کاربری (انگلیسی)', name), field(`رمز عبور (دست‌کم ${fa(8)} نویسه)`, password), picker.node], 'افزودن', async () => {
+  form('افزودن کاربر', [field('نام کاربری (انگلیسی)', name), field('رمز عبور', password), h('p', { class: 'muted hint' }, PASSWORD_RULE), picker.node], 'افزودن', async () => {
     const n = name.value.trim().toLowerCase();
     if (!/^[a-z0-9_-]{2,32}$/.test(n)) return 'نام کاربری: ۲ تا ۳۲ حرف انگلیسی، عدد، - یا _.';
     if (['admin', 'bak', '_mds'].includes(n) || n.startsWith('s_')) return 'این نام رزرو شده است.';
@@ -94,7 +92,7 @@ function addUser(folders) {
 
 function editFolders(u, folders) {
   const picker = folderPicker(folders, u.folders);
-  form('پوشه‌های کاربر', [h('p', { class: 'muted hint' }, h('bdi', null, u.name)), picker.node], 'ذخیره', async () => {
+  form('پوشه‌های کاربر', [h('p', { class: 'muted hint' }, h('bdi', null, u.name), ' · با برداشتن دسترسی، لینک‌های اشتراکی او در آن پوشه هم حذف می‌شوند.'), picker.node], 'ذخیره', async () => {
     await picker.create();
     await api('PATCH', userPath(u), { folders: picker.chosen() });
     done('دسترسی‌ها ذخیره شد');
@@ -102,7 +100,7 @@ function editFolders(u, folders) {
 }
 
 function resetPassword(u) {
-  form('ساخت رمز جدید', h('p', { class: 'hint' }, 'رمز فعلی ', h('bdi', null, u.name), ' از کار می‌افتد.'), 'ساخت رمز', async () => {
+  form('ساخت رمز جدید', h('p', { class: 'hint' }, 'رمز فعلی ', h('bdi', null, u.name), ' از کار می‌افتد، از همهٔ دستگاه‌ها خارج می‌شود و لینک‌های اشتراکی او برای همیشه حذف می‌شوند.'), 'ساخت رمز', async () => {
     const password = random(12);
     await api('PATCH', userPath(u), { password });
     await app.refresh();
@@ -116,14 +114,14 @@ async function toggle(u) {
     try { await api('PATCH', userPath(u), { disabled: false }); } catch (e) { return toast(e.message); }
     return done('فعال شد');
   }
-  form('غیرفعال کردن حساب', h('p', { class: 'hint' }, h('bdi', null, u.name), ' دیگر نمی‌تواند وارد شود. فایل‌ها می‌مانند.'), 'غیرفعال کن', async () => {
+  form('غیرفعال کردن حساب', h('p', { class: 'hint' }, h('bdi', null, u.name), ' دیگر نمی‌تواند وارد شود. فایل‌ها می‌مانند، ولی لینک‌های اشتراکی او برای همیشه حذف می‌شوند.'), 'غیرفعال کن', async () => {
     await api('PATCH', userPath(u), { disabled: true });
     done('غیرفعال شد');
   }, true);
 }
 
 function removeUser(u) {
-  form('حذف کاربر؟', h('p', { class: 'hint' }, 'حساب ', h('bdi', null, u.name), ' برای همیشه حذف می‌شود و برنمی‌گردد. فایل‌های روی دیسک پاک نمی‌شوند.'), 'حذف کاربر', async () => {
+  form('حذف کاربر؟', h('p', { class: 'hint' }, 'حساب ', h('bdi', null, u.name), ' و لینک‌های اشتراکی او برای همیشه حذف می‌شوند و برنمی‌گردند. فایل‌های روی دیسک پاک نمی‌شوند.'), 'حذف کاربر', async () => {
     await api('DELETE', userPath(u));
     done('کاربر حذف شد');
   }, true);

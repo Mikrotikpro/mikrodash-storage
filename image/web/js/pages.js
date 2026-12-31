@@ -1,5 +1,5 @@
 // Share links and settings.
-import { h, icon, fa, size, date, bar, state } from './dom.js';
+import { h, icon, fa, size, date, bar, state, PASSWORD_RULE, passwordError } from './dom.js';
 import { api } from './api.js';
 import { form, field, errorLine, copy, copyRow, toast } from './ui.js';
 import { app } from './app.js';
@@ -62,7 +62,9 @@ export async function settingsView() {
           h('li', null, 'در دستگاه یا برنامهٔ پشتیبان‌گیر، این نشانی را وارد کنید:', copyRow(location.origin + '/backup/')),
           h('li', null, 'نام کاربری: ', h('bdi', null, 'bak')),
           h('li', null, 'رمز حساب bak را وارد کنید (همان که هنگام نصب ساخته شده است).'),
-          h('li', null, 'فایل خالی نفرستید.'))) : null,
+          h('li', null, 'فایل را با روش HTTP (دستور PUT یا POST) بفرستید.'),
+          h('li', null, 'فایل خالی نفرستید.')),
+        h('p', { class: 'muted mt' }, 'اتصال WebDAV (درایو شبکه) و نشانی‌های قدیمیِ خارج از ', h('bdi', null, '/backup/'), ' بسته شده‌اند.')) : null,
       card('خروج', h('p', { class: 'muted hint' }, 'با حساب ', h('bdi', null, app.me.name), ' وارد شده‌اید.'),
         h('button', { class: 'btn danger', type: 'button', onclick: app.logout }, 'خروج از حساب'))),
   ];
@@ -75,14 +77,13 @@ function passwordForm() {
   const b = input('new-password');
   const message = errorLine();
   const ok = h('button', { class: 'btn primary' }, 'ذخیرهٔ رمز');
-  const f = h('form', { novalidate: true }, field('رمز فعلی', old), field(`رمز جدید (دست‌کم ${fa(8)} نویسه)`, a),
+  const f = h('form', { novalidate: true }, field('رمز فعلی', old), field('رمز جدید', a), h('p', { class: 'muted hint' }, PASSWORD_RULE),
     field('تکرار رمز جدید', b), message, ok);
   f.addEventListener('submit', async e => {
     e.preventDefault();
     message.classList.remove('accent');
     message.textContent = !old.value ? 'رمز فعلی را وارد کنید.'
-      : a.value.length < 8 || a.value.length > 64 || a.value !== a.value.trim() ? 'رمز جدید باید ۸ تا ۶۴ نویسه باشد و با فاصله شروع یا تمام نشود.'
-      : a.value !== b.value ? 'تکرار رمز یکسان نیست.' : '';
+      : passwordError(a.value) || (a.value !== b.value ? 'تکرار رمز یکسان نیست.' : '');
     if (message.textContent) return;
     ok.disabled = true;
     try {

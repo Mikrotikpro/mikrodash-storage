@@ -67,6 +67,12 @@ export function size(b) {
 // t is in unix seconds
 export const date = t => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', year: 'numeric' }).format(t * 1000);
 
+// copyparty reads at most 64 bytes of a password, and a Persian letter takes two
+export const PASSWORD_RULE = 'دست‌کم ۸ نویسه؛ حداکثر ۶۴ نویسهٔ انگلیسی یا حدود ۳۲ حرف فارسی';
+export const tooLong = p => new TextEncoder().encode(p).length > 64;
+export const passwordError = p => tooLong(p) ? 'رمز بلند است: حداکثر ۶۴ نویسهٔ انگلیسی یا حدود ۳۲ حرف فارسی.'
+  : p.length < 8 || p !== p.trim() || /[\p{Cc}]/u.test(p) ? 'رمز باید دست‌کم ۸ نویسه باشد و با فاصله شروع یا تمام نشود.' : '';
+
 export function random(n, abc = 'abcdefghjkmnpqrstuvwxyz23456789') {
   return Array.from(crypto.getRandomValues(new Uint8Array(n)), b => abc[b % abc.length]).join('');
 }

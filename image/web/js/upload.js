@@ -219,7 +219,7 @@ async function cancel(job) {
   jobs = jobs.filter(j => j !== job);
   draw();
   say('آپلود لغو شد');
-  if (!job.partial) return;
+  if (!job.partial || app.me.name === 'bak') return;   // bak may not delete
   // remove what already reached the router
   const base = encPath(job.partial.dir);
   for (const name of [job.partial.name + '.PARTIAL', job.partial.name]) {

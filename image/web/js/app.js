@@ -1,5 +1,5 @@
 // Shell, login, routing.
-import { $, h, icon, size, bar, state } from './dom.js';
+import { $, h, icon, size, bar, state, tooLong, passwordError } from './dom.js';
 import { api, login, hooks, Err } from './api.js';
 import { initDialogs, errorLine, field, say, toast, focusKey, focusOn } from './ui.js';
 import { filesView, parseDir } from './files.js';
@@ -93,6 +93,7 @@ function showLogin(message = '') {
     e.preventDefault();
     const name = user.value.trim().toLowerCase();
     if (!name || !pass.value) { err.textContent = 'نام کاربری و رمز را وارد کنید.'; return; }
+    if (tooLong(pass.value)) { err.textContent = passwordError(pass.value); return; }
     ok.disabled = true;
     err.textContent = '';
     try {
