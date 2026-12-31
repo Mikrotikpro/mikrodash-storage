@@ -38,7 +38,7 @@ c=$(code $url/backup/f.txt); [ "$c" != 200 ] && pass "no anonymous read ($c)" ||
 curls -D "$tmp/h" -o "$tmp/index" $url/
 grep -qi "^content-security-policy: default-src 'self'" "$tmp/h" && grep -qi '^x-content-type-options: nosniff' "$tmp/h" \
 	&& [ -s "$tmp/index" ] && pass "app served with security headers" || fail "app headers"
-for p in /f/ /f/nothing/sub/ /backup/ '/f/docs/?x=1' /f/docs; do
+for p in /f/ /f/nothing/sub/ /backup/ '/f/docs/?x=1'; do
 	curls "$url$p" | cmp -s - "$tmp/index" && pass "folder address $p opens the app" || fail "copyparty page at $p"
 done
 login "$tmp/admin" admin "$admin"; grep -q cppws "$tmp/admin" && pass "admin login" || fail "login"
@@ -47,6 +47,10 @@ is 401 "/api/me needs a login" $url/api/me
 is 403 "mutation needs X-MDS" -b "$tmp/admin" --data-raw '{}' $url/api/folders
 
 [ "$(api "$tmp/admin" POST /api/folders '{"name":"docs","quota":null}')" = 201 ] && pass "create folder" || fail "create folder"
+# without the slash the folder must exist: only the disk tells it from a file
+for p in /f/docs /f/backup; do
+	curls -b "$tmp/admin" "$url$p" | cmp -s - "$tmp/index" && pass "folder address $p opens the app" || fail "copyparty page at $p"
+done
 userpw=Smoke-user-pw1
 [ "$(api "$tmp/admin" POST /api/users "{\"name\":\"sara\",\"password\":\"$userpw\",\"folders\":[\"docs\"]}")" = 201 ] && pass "create user" || fail "create user"
 login "$tmp/sara" sara "$userpw"
