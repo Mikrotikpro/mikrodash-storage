@@ -1,7 +1,7 @@
 // Share links and settings.
 import { h, icon, fa, size, date, bar, state, PASSWORD_RULE, passwordError } from './dom.js';
 import { api } from './api.js';
-import { form, field, errorLine, copy, copyRow, toast } from './ui.js';
+import { form, field, errorLine, copy, copyRow, toast, busy } from './ui.js';
 import { app } from './app.js';
 
 export async function linksView() {
@@ -28,8 +28,8 @@ function linkRow(s) {
       h('span', { class: 'muted name' }, h('bdi', { dir: 'ltr' }, url)))),
     expired ? null : h('a', { class: 'btn quiet plain', href: '/s/' + s.key, target: '_blank', rel: 'noopener' }, 'دیدن صفحه'),
     copyButton,
-    h('button', { class: 'btn quiet danger', type: 'button', 'data-key': 'unlink-' + s.key, onclick: async () => {
-      try { await api('DELETE', 'shares/' + encodeURIComponent(s.key)); } catch (e) { return toast(e.message); }
+    h('button', { class: 'btn quiet danger', type: 'button', 'data-key': 'unlink-' + s.key, onclick: async e => {
+      try { await busy(e.currentTarget, () => api('DELETE', 'shares/' + encodeURIComponent(s.key))); } catch (e) { return toast(e.message); }
       toast('لینک حذف شد');
       app.refresh();
     } }, 'حذف لینک'));
@@ -85,14 +85,12 @@ function passwordForm() {
     message.textContent = !old.value ? 'رمز فعلی را وارد کنید.'
       : passwordError(a.value) || (a.value !== b.value ? 'تکرار رمز یکسان نیست.' : '');
     if (message.textContent) return;
-    ok.disabled = true;
     try {
-      await api('POST', 'password', { old: old.value, new: a.value });
+      await busy(ok, () => api('POST', 'password', { old: old.value, new: a.value }));
       f.reset();
       message.classList.add('accent');
       message.textContent = 'رمز عوض شد.';
     } catch (x) { message.textContent = x.message; }
-    ok.disabled = false;
   });
   return f;
 }

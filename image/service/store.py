@@ -73,13 +73,15 @@ def check_password(pw):
 
 # ---------- files ----------
 
-def write_atomic(path, text):
+def write_atomic(path, text, sync=True):
+    """sync=False: for files that are rebuilt from state.json at every start"""
     tmp = path + ".new"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
-        f.flush()
-        os.fsync(f.fileno())
+        if sync:
+            f.flush()
+            os.fsync(f.fileno())
     os.replace(tmp, path)
 
 
@@ -122,6 +124,7 @@ class Store:
         self.lock = threading.RLock()
         self.state = None
         self._used = {}
+        self._internal = None
 
     # ---------- load / first start / migration ----------
 
@@ -218,7 +221,10 @@ class Store:
         out = ["# generated from state.json; changes here are lost", "[global]",
                "  ah-salt: " + state["salt"], "[accounts]"]
         out += ["  %s: %s" % (n, u["hash"]) for n, u in sorted(live.items())]
-        out += ["  %s: %s" % (INTERNAL, hash_pw(state["salt"], INTERNAL, state["internal"])),
+        key = (state["salt"], state["internal"])
+        if not self._internal or self._internal[0] != key:  # scrypt is slow on a router
+            self._internal = (key, hash_pw(state["salt"], INTERNAL, state["internal"]))
+        out += ["  %s: %s" % (INTERNAL, self._internal[1]),
                 "[/f]", "  " + w, "  accs:", "    rwmd: " + ADMIN,
                 "[/_mds]", "  %s/empty" % DIR.replace("\\", "/"), "  accs:", "    a: " + INTERNAL]
         folders = dict(state["folders"])
@@ -248,7 +254,7 @@ class Store:
         end = time.time() + 60
         while True:
             try:
-                with opener.open(req, timeout=120) as r:
+                with opener.open(req, timeout=600) as r:
                     if b"have been reloaded" not in r.read():
                         raise OSError("unexpected reload reply")
                 return
@@ -268,7 +274,7 @@ class Store:
             conf_path = os.path.join(DIR, "users.conf")
             conf = self.render(new)
             self.save(new)
-            write_atomic(conf_path, conf)
+            write_atomic(conf_path, conf, sync=False)
             self.state = new
             # before the reload, which creates replacement sessions for the revoked users
             self.drop_sessions(lambda un: un in revoke)
@@ -281,13 +287,13 @@ class Store:
                 self.state = old
                 self.save(old)
                 with open(os.path.join(DIR, "users.conf.good"), encoding="utf-8") as f:
-                    write_atomic(conf_path, f.read())
+                    write_atomic(conf_path, f.read(), sync=False)
                 try:
                     self.reload()
                 except Exception as ex2:
                     log("reload of the previous config failed too: %s" % ex2)
                 raise Err("server")
-            write_atomic(os.path.join(DIR, "users.conf.good"), conf)
+            write_atomic(os.path.join(DIR, "users.conf.good"), conf, sync=False)
 
     # ---------- sessions and shares (copyparty's own databases) ----------
 

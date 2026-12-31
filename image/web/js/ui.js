@@ -31,7 +31,8 @@ export function initDialogs() {
   };
   let downOut = false;
   d.addEventListener('pointerdown', e => { downOut = outside(e); });
-  d.addEventListener('click', e => { if (downOut && outside(e)) d.close(); });
+  d.addEventListener('click', e => { if (downOut && outside(e) && !d.dataset.busy) d.close(); });
+  d.addEventListener('cancel', e => { if (d.dataset.busy) e.preventDefault(); });
   d.addEventListener('close', () => { if (!d.open && !$('#view').open) focusOn(back); });
   $('#view').addEventListener('close', () => { $('#view').replaceChildren(); if (!d.open) focusOn(back); });
   addEventListener('resize', () => { if (d.open && d.className === 'pop') d.close(); });
@@ -42,11 +43,12 @@ export function rememberFocus() { back = focusKey(); }
 // anchor: show as a small popover next to it on wide screens
 export function open(title, body, anchor) {
   const d = dlg();
+  delete d.dataset.busy;
   if (!d.open) rememberFocus();
   d.className = '';
   d.style.left = d.style.top = '';
   d.replaceChildren(h('div', { class: 'dh' }, h('h2', { id: 'dt' }, title),
-    h('button', { class: 'icon', type: 'button', 'aria-label': 'بستن', onclick: () => d.close() }, icon('x'))), ...[body].flat());
+    h('button', { class: 'icon', type: 'button', 'aria-label': 'بستن', onclick: () => { if (!d.dataset.busy) d.close(); } }, icon('x'))), ...[body].flat());
   if (anchor && matchMedia('(min-width:600px)').matches) {
     if (d.open) d.close();
     d.className = 'pop';
@@ -64,20 +66,49 @@ export const errorLine = () => h('p', { class: 'err', role: 'alert' });
 
 export const field = (label, control) => h('label', { class: 'f' }, label, control);
 
+// Saving on a router's USB drive can take a while: say so as long as `task` runs.
+export const SLOW = 'در حال ذخیره روی روتر… ممکن است تا یک دقیقه طول بکشد.';
+export async function busy(button, task) {
+  if (button.disabled) return;
+  const old = [...button.childNodes];
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  const timer = setTimeout(() => { button.textContent = 'در حال انجام…'; say(SLOW); }, 300);
+  try { return await task(); }
+  catch (x) {
+    // no reply does not mean nothing changed
+    if (x.code === 'net') dispatchEvent(new Event('mds:stale'));
+    throw x;
+  } finally {
+    clearTimeout(timer);
+    button.replaceChildren(...old);
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
+}
+
 // A dialog form. submit(form) may throw (the message is shown) or return a string to show as the error.
 export function form(title, content, okLabel, submit, danger) {
   const err = errorLine();
   const ok = h('button', { class: 'btn ' + (danger ? 'danger' : 'primary') }, okLabel);
-  const f = h('form', { novalidate: true }, content, err,
-    h('div', { class: 'foot' }, ok, h('button', { type: 'button', class: 'btn', onclick: close }, 'انصراف')));
+  const wait = h('p', { class: 'muted hint mt', hidden: true }, SLOW);
+  const cancel = h('button', { type: 'button', class: 'btn', onclick: close }, 'انصراف');
+  const f = h('form', { novalidate: true }, content, err, wait,
+    h('div', { class: 'foot' }, ok, cancel));
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (ok.disabled) return;
-    ok.disabled = true;
     err.textContent = '';
-    try { err.textContent = (await submit(f)) || ''; }
+    const d = dlg();
+    const slow = setTimeout(() => { if (f.isConnected) wait.hidden = false; }, 300);
+    d.dataset.busy = '1';
+    cancel.disabled = true;
+    try { err.textContent = (await busy(ok, () => submit(f))) || ''; }
     catch (x) { err.textContent = x.message; }
-    ok.disabled = false;
+    clearTimeout(slow);
+    wait.hidden = true;
+    cancel.disabled = false;
+    if (f.isConnected) delete d.dataset.busy;
   });
   open(title, f);
   return { form: f, error: err };

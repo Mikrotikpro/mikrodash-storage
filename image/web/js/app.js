@@ -133,6 +133,8 @@ hooks.denied = async () => {
   checking = false;
 };
 
+addEventListener('mds:stale', () => render(true));
+
 addEventListener('hashchange', async () => {
   if (!app.me) return;
   for (const d of [$('#dlg'), $('#view')]) if (d.open) d.close();

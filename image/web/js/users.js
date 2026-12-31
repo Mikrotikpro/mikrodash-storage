@@ -1,7 +1,7 @@
 // Admin: users and which folders each may use.
 import { h, icon, random, PASSWORD_RULE, passwordError } from './dom.js';
 import { api } from './api.js';
-import { form, field, open, close, copyRow, toast } from './ui.js';
+import { form, field, open, close, copyRow, toast, busy } from './ui.js';
 import { app } from './app.js';
 import { folderNameError, quotaSelect, quotaValue } from './folders.js';
 
@@ -31,7 +31,7 @@ function person(u, folders) {
   const actions = fixed || u.admin ? [] : [
     button('پوشه‌ها', 'folders', () => editFolders(u, folders)),
     button('رمز جدید', 'reset', () => resetPassword(u)),
-    button(u.disabled ? 'فعال کردن' : 'غیرفعال کردن', 'toggle', () => toggle(u)),
+    button(u.disabled ? 'فعال کردن' : 'غیرفعال کردن', 'toggle', e => toggle(u, e.currentTarget)),
     button('حذف کاربر', 'del', () => removeUser(u), 'danger'),
   ];
   return h('li', null,
@@ -67,11 +67,12 @@ function folderPicker(folders, selected) {
     input.value = '';
     await app.reload();
   }
-  const run = () => { err.textContent = ''; create().catch(e => { err.textContent = e.message; }); };
+  const make = h('button', { type: 'button', class: 'btn', onclick: () => run() }, 'ساخت');
+  const run = () => { err.textContent = ''; busy(make, create).catch(e => { err.textContent = e.message; }); };
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
   const node = h('fieldset', null, h('legend', null, 'پوشه‌های در دسترس'), list,
     field('سقف فضای پوشهٔ تازه', quota),
-    h('div', { class: 'newfolder' }, field('یا پوشهٔ تازه بسازید', input), h('button', { type: 'button', class: 'btn', onclick: run }, 'ساخت')), err);
+    h('div', { class: 'newfolder' }, field('یا پوشهٔ تازه بسازید', input), make), err);
   return { node, create, chosen: () => [...chosen] };
 }
 
@@ -109,9 +110,9 @@ function resetPassword(u) {
   });
 }
 
-async function toggle(u) {
+async function toggle(u, button) {
   if (u.disabled) {
-    try { await api('PATCH', userPath(u), { disabled: false }); } catch (e) { return toast(e.message); }
+    try { await busy(button, () => api('PATCH', userPath(u), { disabled: false })); } catch (e) { return toast(e.message); }
     return done('فعال شد');
   }
   form('غیرفعال کردن حساب', h('p', { class: 'hint' }, h('bdi', null, u.name), ' دیگر نمی‌تواند وارد شود. فایل‌ها می‌مانند، ولی لینک‌های اشتراکی او برای همیشه حذف می‌شوند.'), 'غیرفعال کن', async () => {
