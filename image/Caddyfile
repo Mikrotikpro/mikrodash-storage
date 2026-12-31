@@ -23,6 +23,14 @@
 		default "sandbox"
 	}
 
+	# the folder a slashless address would mean. A map, not path_regexp in @bare_folder:
+	# Caddy does not promise the order in which the matchers of one set run.
+	map {path} {bare} {
+		~^/f/(.*[^/])$ "${1}"
+		~^/(backup(/.*[^/])?)$ "${1}"
+		default ".mds-none"
+	}
+
 	route {
 		request_header -PW
 
@@ -67,11 +75,10 @@
 		# the same for a folder address typed without the slash; only the disk tells it from a file
 		@bare_folder {
 			method GET HEAD
-			path_regexp bare ^(?:/f)?/((?:backup/)?.*[^/])$
-			path /f/* /backup/*
+			path /f/* /backup /backup/*
 			file {
 				root /w
-				try_files /{re.bare.1}/
+				try_files /{bare}/
 			}
 			not vars_regexp {http.request.uri.query} `(?i)(^|&)(ls|zip|tar|dl|th)(=|&|$)`
 		}
